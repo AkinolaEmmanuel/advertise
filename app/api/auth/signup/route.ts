@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateSlug, isReservedSlug } from "@/lib/slug";
 import { z } from "zod";
+import { isAdminEmail } from "@/lib/admin";
 
 const signupSchema = z.object({
   email: z.string().email(),
@@ -19,6 +20,12 @@ export async function POST(request: Request) {
     }
 
     const { email, password, brandName } = result.data;
+
+    // Signup doesn't verify email ownership, so an address on the admin allowlist must
+    // never be claimable here; admins are created through /api/admin/setup instead.
+    if (isAdminEmail(email)) {
+      return NextResponse.json({ error: "This email can't be used to create a store." }, { status: 403 });
+    }
 
     const supabase = createAdminClient();
 
