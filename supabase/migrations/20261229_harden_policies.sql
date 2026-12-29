@@ -4,6 +4,14 @@
 
 begin;
 
+-- 0. Bank-transfer columns ---------------------------------------------------------------
+-- schema.sql has these, but the production table was created before they were added, so
+-- every save on the dashboard settings page failed with "Could not find the 'account_name'
+-- column". This is why merchants couldn't finish setting up their store.
+alter table public.brands add column if not exists bank_name text;
+alter table public.brands add column if not exists account_number text;
+alter table public.brands add column if not exists account_name text;
+
 -- 1. Merchants can't change admin-controlled fields on their own brand ----------------
 -- RLS lets owners update "their" brand row, but that included is_flagged, is_verified and
 -- plan fields, so a suspended merchant could unsuspend themselves from the browser console.
@@ -97,3 +105,6 @@ alter table public.brands
   set default '{"theme": "light", "primaryColor": "#000000", "fontFamily": "Inter"}'::jsonb;
 
 commit;
+
+-- Make the API see the new columns immediately.
+notify pgrst, 'reload schema';
