@@ -467,7 +467,8 @@ export default function ProductForm({
         </div>
       )}
 
-      <div className="flex gap-3 pt-2">
+      {/* Sticks to the bottom of the dialog so Save is always reachable on phones. */}
+      <div className="sticky bottom-0 z-10 -mx-5 sm:-mx-6 px-5 sm:px-6 py-3 bg-surface border-t border-border flex gap-3">
         <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">Cancel</Button>
         <Button type="submit" isLoading={isLoading} disabled={uploading > 0} className="flex-1">
           {featured && <Star size={14} />}
