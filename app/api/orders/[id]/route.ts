@@ -63,11 +63,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     for (const [productId, quantity] of counts) {
       const { data: product } = await admin
         .from("products")
-        .select("quantity")
+        .select("quantity, made_to_order")
         .eq("id", productId)
         .eq("brand_id", brand.id)
         .maybeSingle();
-      if (!product || product.quantity === null || product.quantity < 0) continue;
+      // Untracked (-1) and made-to-order products have no stock to move.
+      if (!product || product.made_to_order || product.quantity === null || product.quantity < 0) continue;
       await admin
         .from("products")
         .update({ quantity: Math.max(0, product.quantity + direction * quantity), updated_at: new Date().toISOString() })

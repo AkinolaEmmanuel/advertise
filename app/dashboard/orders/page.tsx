@@ -14,7 +14,16 @@ interface Order {
   total_amount: number;
   status: "pending" | "confirmed" | "delivered" | "cancelled";
   items: { name: string; quantity: number; price: number; product_id?: string }[];
+  note?: string | null;
+  needed_by?: string | null;
+  delivery_method?: string | null;
+  delivery_fee?: number | null;
   created_at: string;
+}
+
+function niceDate(iso: string) {
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" });
 }
 
 const PAGE_SIZE = 50;
@@ -134,7 +143,25 @@ export default function OrdersPage() {
                     </span>
                   </div>
                   <h3 className="text-lg font-bold text-white">{order.customer_name}</h3>
-                  <p className="text-sm text-muted">{order.customer_phone}</p>
+                  <p className="text-sm text-muted">
+                    {order.customer_phone}
+                    <span className="text-xs"> · {niceDate(order.created_at)}</span>
+                  </p>
+                  <ul className="pt-2 space-y-0.5">
+                    {(order.items ?? []).map((item, i) => (
+                      <li key={i} className="text-sm text-white/80">
+                        {item.quantity}× {item.name} <span className="text-muted">— {formatPrice(item.price * item.quantity)}</span>
+                      </li>
+                    ))}
+                    {order.delivery_method && (
+                      <li className="text-sm text-white/80">
+                        🚚 {order.delivery_method}{" "}
+                        <span className="text-muted">— {order.delivery_fee ? formatPrice(Number(order.delivery_fee)) : "Free"}</span>
+                      </li>
+                    )}
+                  </ul>
+                  {order.needed_by && <p className="text-sm text-amber-300 pt-1">📅 Needed by {niceDate(order.needed_by)}</p>}
+                  {order.note && <p className="text-sm text-muted whitespace-pre-line pt-1">📝 {order.note}</p>}
                 </div>
 
                 <div className="flex items-center gap-8">

@@ -6,7 +6,8 @@ import Link from "next/link";
 import type { Brand } from "@/lib/types";
 import Cart from "@/components/storefront/Cart";
 import { useCartStore } from "@/stores/cart";
-import { ShoppingBag, Share2, BadgeCheck, Search, X } from "lucide-react";
+import { ShoppingBag, Share2, BadgeCheck, Search, X, Clock } from "lucide-react";
+import Image from "next/image";
 import { getInitials } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { StorefrontProvider, useStorefront } from "./StorefrontContext";
@@ -141,6 +142,7 @@ export default function StorefrontShell({ brand, children }: StorefrontShellProp
 
   const theme = withThemeDefaults(brand.theme_settings);
   const isDark = theme.theme === "dark";
+  const colors = brandColors(theme.primaryColor, isDark);
 
   const shellStyle = {
     fontFamily: `"${theme.fontFamily}", sans-serif`,
@@ -155,11 +157,50 @@ export default function StorefrontShell({ brand, children }: StorefrontShellProp
       <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=${theme.fontFamily.replace(/\s+/g, '+')}:wght@400;500;600;700&display=swap`} />
 
       <StorefrontProvider>
+        {brand.announcement?.trim() && (
+          <div
+            className="px-6 py-2.5 text-center text-xs sm:text-sm font-semibold"
+            style={{ backgroundColor: colors.primary, color: colors.onPrimary }}
+          >
+            {brand.announcement}
+          </div>
+        )}
+
         <StorefrontHeader brand={brand} />
 
-        <main className="max-w-7xl mx-auto px-6 py-12">
+        {brand.banner_url && (
+          <div className="max-w-7xl mx-auto px-0 sm:px-6 pt-0 sm:pt-6">
+            <div className={`relative w-full aspect-[2/1] sm:aspect-[3/1] sm:rounded-3xl overflow-hidden ${isDark ? "bg-neutral-900" : "bg-neutral-200"}`}>
+              <Image src={brand.banner_url} alt={`${brand.name} banner`} fill priority sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover" />
+            </div>
+          </div>
+        )}
+
+        <main className="max-w-7xl mx-auto px-6 py-10">
+          {brand.accepting_orders === false && (
+            <div className={`mb-8 flex items-start gap-3 rounded-2xl border px-5 py-4 ${isDark ? "bg-white/5 border-white/10" : "bg-white border-black/10"}`}>
+              <Clock size={18} className="text-muted shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-bold">Not taking orders right now</p>
+                <p className="text-sm text-muted mt-0.5">
+                  {brand.closed_message?.trim() || "You can still browse. Check back soon to order."}
+                </p>
+              </div>
+            </div>
+          )}
           {children}
         </main>
+
+        {(brand.about?.trim() || brand.policies?.trim()) && (
+          <section className={`max-w-7xl mx-auto px-6 mt-12 grid gap-4 ${brand.about?.trim() && brand.policies?.trim() ? "md:grid-cols-2" : ""}`}>
+            {brand.about?.trim() && (
+              <InfoCard title={`About ${brand.name}`} body={brand.about} isDark={isDark} />
+            )}
+            {brand.policies?.trim() && (
+              <InfoCard title="Delivery, returns & policies" body={brand.policies} isDark={isDark} />
+            )}
+          </section>
+        )}
 
         <footer className={`border-t py-12 mt-20 ${isDark ? "border-white/5" : "border-black/5"}`}>
           <p className="text-center text-xs text-muted uppercase tracking-widest font-medium">
@@ -170,20 +211,29 @@ export default function StorefrontShell({ brand, children }: StorefrontShellProp
           </p>
         </footer>
 
-        <Cart 
-          brandId={brand.id} 
-          brandName={brand.name} 
-          whatsapp={brand.whatsapp || undefined}
-          isOpen={isCartOpen} 
+        <Cart
+          brand={brand}
+          isOpen={isCartOpen}
           onClose={() => setIsCartOpen(false)}
           primaryColor={theme.primaryColor}
           isDark={isDark}
-          bankName={brand.bank_name}
-          accountNumber={brand.account_number}
-          accountName={brand.account_name}
           checkoutReady={hasCheckoutContact(brand)}
         />
       </StorefrontProvider>
     </div>
+  );
+}
+
+function InfoCard({ title, body, isDark }: { title: string; body: string; isDark: boolean }) {
+  return (
+    <details
+      className={`group rounded-2xl border px-5 py-4 ${isDark ? "bg-white/[0.02] border-white/5" : "bg-white border-black/5"}`}
+    >
+      <summary className="cursor-pointer list-none flex items-center justify-between gap-4 text-sm font-bold">
+        {title}
+        <span className="text-muted text-lg leading-none group-open:rotate-45 transition-transform">+</span>
+      </summary>
+      <p className={`mt-3 text-sm leading-relaxed whitespace-pre-line ${isDark ? "text-neutral-400" : "text-neutral-600"}`}>{body}</p>
+    </details>
   );
 }

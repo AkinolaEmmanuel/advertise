@@ -14,6 +14,7 @@ import { STORE_HOST } from "@/lib/env";
 import { withThemeDefaults } from "@/lib/brand-colors";
 import { normalizeWhatsApp, validateCheckoutContactInput } from "@/lib/checkout-contact";
 import { FREE_PLATFORM_FEATURES } from "@/lib/platform";
+import StoreExtrasSettings, { extrasFromBrand, extrasToRow, type StoreExtras } from "@/components/dashboard/StoreExtrasSettings";
 
 export default function SettingsPage() {
   const { brand, setBrand } = useDashboard();
@@ -33,6 +34,7 @@ export default function SettingsPage() {
   
   const [slug, setSlug] = useState(brand.slug);
   const [contactError, setContactError] = useState("");
+  const [extras, setExtras] = useState<StoreExtras>(() => extrasFromBrand(brand));
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -78,6 +80,12 @@ export default function SettingsPage() {
     const contactCheck = validateCheckoutContactInput(whatsapp, accountNumber);
     setContactError(contactCheck.ok ? "" : contactCheck.message);
 
+    const extrasRow = extrasToRow(extras);
+    if (typeof extrasRow === "string") {
+      toast.error(extrasRow);
+      return;
+    }
+
     if (
       cleanSlug !== brand.slug &&
       !confirm(
@@ -117,6 +125,7 @@ export default function SettingsPage() {
         bank_name: bankName.trim() || null,
         account_number: accountNumber.replace(/\D/g, "") || null,
         account_name: accountName.trim() || null,
+        ...extrasRow,
         slug: cleanSlug,
         updated_at: new Date().toISOString(),
       })
@@ -135,6 +144,7 @@ export default function SettingsPage() {
       setBrand(data);
       setSlug(data.slug);
       setWhatsapp(data.whatsapp ?? "");
+      setExtras(extrasFromBrand(data));
       toast.success(
         contactCheck.ok
           ? "Settings updated!"
@@ -403,9 +413,13 @@ export default function SettingsPage() {
           />
         </section>
 
-        <Button type="submit" isLoading={isLoading} size="lg">
-          Save Settings
-        </Button>
+        <StoreExtrasSettings brandId={brand.id} value={extras} onChange={setExtras} />
+
+        <div className="sticky bottom-20 lg:bottom-4 z-10">
+          <Button type="submit" isLoading={isLoading} size="lg" className="shadow-2xl">
+            Save Settings
+          </Button>
+        </div>
       </form>
     </div>
   );

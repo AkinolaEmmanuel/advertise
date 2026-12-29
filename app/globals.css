@@ -181,3 +181,6 @@ select {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
 }
+/* Horizontal chip rows (category tabs, photo thumbnails) scroll without a visible bar. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

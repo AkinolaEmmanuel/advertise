@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
     root: projectRoot,
   },
   images: {
+    // Uploaded files never change (every upload gets a new name), so resized copies can be
+    // kept for a month instead of re-fetching multi-MB originals from Supabase every hour.
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       {
         protocol: "https",
