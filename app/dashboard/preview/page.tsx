@@ -32,7 +32,7 @@ export default function PreviewPage() {
             <div className="w-3 h-3 rounded-full bg-success/50" />
           </div>
           <div className="flex-1 text-center">
-            <span className="text-xs text-muted">polowo.live/{brand.slug}</span>
+            <span className="text-xs text-muted">polowo.store/{brand.slug}</span>
           </div>
         </div>
         <iframe

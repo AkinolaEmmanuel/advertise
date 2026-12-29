@@ -15,6 +15,7 @@ export const analyticsEventSchema = z.object({
 });
 
 export const orderItemSchema = z.object({
+  product_id: uuidSchema.optional(),
   name: z.string().min(1).max(200),
   quantity: z.number().int().min(1).max(999),
   price: z.number().min(0).max(99_999_999),

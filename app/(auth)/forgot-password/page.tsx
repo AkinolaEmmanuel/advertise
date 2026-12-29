@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import toast from "react-hot-toast";
@@ -20,19 +19,22 @@ export default function ForgotPasswordPage() {
     }
 
     setIsLoading(true);
-    const supabase = createClient();
-
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback`,
-    });
-
-    if (error) {
-      toast.error(error.message);
-    } else {
-      setSent(true);
-      toast.success("Check your email for the reset link!");
+    try {
+      const res = await fetch("/api/mail/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(typeof data?.error === "string" ? data.error : "Couldn't send the reset link. Please try again.");
+      } else {
+        setSent(true);
+        toast.success("If that email has an account, a reset link is on its way.");
+      }
+    } catch {
+      toast.error("Couldn't send the reset link. Check your connection.");
     }
-
     setIsLoading(false);
   }
 

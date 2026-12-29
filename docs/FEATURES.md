@@ -148,7 +148,6 @@ This document lists what exists in the codebase today, whether it works end-to-e
 | `GET /api/paystack/verify` | None | **Dormant** | Subscription activation path unused |
 | `POST /api/paystack/webhook` | HMAC | **Dormant** | Needs `PAYSTACK_SECRET_KEY`; inactive in practice |
 | `POST /api/mail/reset-password` | None | **Dormant** | Unused by forgot-password UI |
-| `POST /api/seed` | None | **Functional** (dev) | Blocked when `NODE_ENV === production` |
 
 **Note:** Middleware (`proxy.ts`) excludes `/api/*`. Each route enforces its own auth.
 
@@ -241,9 +240,6 @@ This document lists what exists in the codebase today, whether it works end-to-e
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| `POST /api/seed` | **Functional** (dev) | Creates test admin + merchant accounts; **403 in production** |
-| `npm run seed` | **Broken** | `scripts/seed.js` calls `localhost:4000`; dev server defaults to port **3000** |
-| `npm run seed:direct` | **Partial** | `scripts/seed-direct.js` uses `--env-file=.env.local` (your env may be `.env` instead) |
 
 ---
 

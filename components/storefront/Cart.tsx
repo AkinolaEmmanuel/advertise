@@ -1,8 +1,9 @@
 "use client";
 
+import { brandColors } from "@/lib/brand-colors";
 import { useState } from "react";
 import { useCartStore } from "@/stores/cart";
-import { formatPrice, buildWhatsAppUrl } from "@/lib/utils";
+import { formatPrice, buildWhatsAppUrl, whatsAppLink } from "@/lib/utils";
 import { canIncreaseQuantity } from "@/lib/stock";
 import Button from "@/components/ui/Button";
 import Image from "next/image";
@@ -38,6 +39,7 @@ export default function Cart({
   checkoutReady = true,
 }: CartProps) {
   const { items, removeItem, updateQuantity, clearCart, getTotal } = useCartStore();
+  const colors = brandColors(primaryColor, isDark);
   const [showPayment, setShowPayment] = useState(false);
   const [copied, setCopied] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -49,117 +51,128 @@ export default function Cart({
     onClose();
   }
 
-  async function logOrder(): Promise<boolean> {
+  function validateCustomer(): boolean {
     if (!customerName.trim()) {
       toast.error("Please enter your name");
       return false;
     }
-
     if (items.length === 0) {
       toast.error("Your bag is empty");
       return false;
     }
+    return true;
+  }
 
-    setIsLogging(true);
-    try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          brand_id: brandId,
-          customer_name: customerName.trim(),
-          customer_phone: customerPhone.trim() || null,
-          total_amount: getTotal(),
-          items: items.map((item) => ({
-            name: item.product.name,
-            quantity: item.quantity,
-            price: item.product.price,
-          })),
-        }),
-      });
+  /**
+   * Records the order for the seller's dashboard without making the shopper wait.
+   * keepalive lets the request finish even if the page is left for WhatsApp.
+   * The checkout never depends on this succeeding.
+   */
+  function recordOrder() {
+    fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        brand_id: brandId,
+        customer_name: customerName.trim(),
+        customer_phone: customerPhone.trim() || null,
+        total_amount: getTotal(),
+        items: items.map((item) => ({
+          product_id: item.product.id,
+          name: item.product.name,
+          quantity: item.quantity,
+          price: item.product.price,
+        })),
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) console.error("Order logging error:", await res.text());
+      })
+      .catch((err) => console.error("Order logging failed:", err));
+  }
 
-      if (!res.ok) {
-        console.error("Order logging error:", await res.text());
-        toast.error("Could not save your order. Please try again.");
-        return false;
-      }
-      return true;
-    } catch (err) {
-      console.error("Order logging failed:", err);
-      toast.error("Could not save your order. Please try again.");
-      return false;
-    } finally {
-      setIsLogging(false);
+  /**
+   * Must run synchronously inside the tap handler: iOS Safari and in-app browsers
+   * (Instagram, TikTok, Facebook) block windows opened after an await.
+   */
+  function openWhatsApp(url: string) {
+    const win = window.open(url, "_blank");
+    if (win) {
+      win.opener = null;
+    } else {
+      window.location.href = url;
     }
   }
 
-  async function handleWhatsAppCheckout() {
-    if (!whatsapp) return;
-    const ok = await logOrder();
-    if (!ok) return;
+  function finishCheckout(message: string) {
+    clearCart();
+    setCustomerName("");
+    setCustomerPhone("");
+    setShowPayment(false);
+    onClose();
+    toast.success(message);
+  }
+
+  function handleWhatsAppCheckout() {
+    if (!whatsapp || isLogging || !validateCustomer()) return;
+    setIsLogging(true);
 
     const cartItems = items.map((item) => ({
       name: item.product.name,
       quantity: item.quantity,
       price: item.product.price,
     }));
-
     const url = buildWhatsAppUrl(whatsapp, brandName, cartItems, {
       name: customerName,
       phone: customerPhone,
     });
 
-    logEvent(brandId, "whatsapp_click", undefined, {
-      total: getTotal(),
-      customerName,
-      customerPhone,
-    });
-
-    window.open(url, "_blank");
+    openWhatsApp(url);
+    recordOrder();
+    logEvent(brandId, "whatsapp_click", undefined, { total: getTotal() });
+    finishCheckout("Order sent to the seller on WhatsApp");
+    setIsLogging(false);
   }
 
   function handleCopyAccount() {
     if (!accountNumber) return;
-    navigator.clipboard.writeText(accountNumber);
+    navigator.clipboard?.writeText(accountNumber).catch(() => undefined);
     setCopied(true);
     toast.success("Account number copied!");
     setTimeout(() => setCopied(false), 2000);
   }
 
-  async function handleSendReceipt() {
-    if (!whatsapp) {
-      toast.error("This store has no WhatsApp number for receipts. Message the seller another way.");
-      return;
-    }
+  function handleSendReceipt() {
+    if (isLogging || !validateCustomer()) return;
+    setIsLogging(true);
 
-    const ok = await logOrder();
-    if (!ok) return;
+    logEvent(brandId, "transfer_click", undefined, { type: "receipt_send", total: getTotal() });
 
-    const orderSummary = items
-      .map(
-        (item) =>
-          `• ${item.product.name} x${item.quantity} — ${formatPrice(item.product.price * item.quantity)}`
-      )
-      .join("\n");
-
-    const message = encodeURIComponent(
-      `📋 *Payment Receipt*\n\n` +
+    if (whatsapp) {
+      const orderSummary = items
+        .map(
+          (item) =>
+            `• ${item.product.name} x${item.quantity} — ${formatPrice(item.product.price * item.quantity)}`
+        )
+        .join("\n");
+      const message =
+        `📋 *Payment Receipt*\n\n` +
         `*Store:* ${brandName}\n` +
         `*Customer:* ${customerName}\n` +
         `*Items:*\n${orderSummary}\n\n` +
         `*Total:* ${formatPrice(getTotal())}\n\n` +
-        `I have made payment. Please confirm.`
+        `I have made payment. Please confirm.`;
+      openWhatsApp(whatsAppLink(whatsapp, message));
+    }
+
+    recordOrder();
+    finishCheckout(
+      whatsapp
+        ? "Receipt sent. The seller will confirm your payment."
+        : "Order recorded. The seller will confirm your payment."
     );
-
-    logEvent(brandId, "transfer_click", undefined, {
-      type: "receipt_send",
-      total: getTotal(),
-      customerName,
-      customerPhone,
-    });
-
-    const cleanPhone = whatsapp.replace(/\D/g, "");
-    window.open(`https://wa.me/${cleanPhone}?text=${message}`, "_blank");
+    setIsLogging(false);
   }
 
   function handleIncreaseQuantity(productId: string, currentQty: number) {
@@ -305,9 +318,10 @@ export default function Cart({
                   Send Receipt & Confirm
                 </Button>
               ) : (
-                <p className="text-xs text-muted text-center">
-                  Add a WhatsApp number in store settings to send payment receipts.
-                </p>
+                <Button onClick={handleSendReceipt} className="w-full" size="lg" isLoading={isLogging}>
+                  <Check size={18} />
+                  I&apos;ve made the transfer
+                </Button>
               )}
               <p className="text-[10px] text-muted text-center">
                 After transferring, send your receipt to confirm the order
@@ -436,8 +450,8 @@ export default function Cart({
                 {canCheckout && whatsapp && (
                   <Button
                     onClick={handleWhatsAppCheckout}
-                    className="w-full h-14 text-black font-black uppercase tracking-widest text-xs rounded-2xl shadow-2xl transition-transform active:scale-95"
-                    style={{ backgroundColor: primaryColor || "#ffffff" }}
+                    className="w-full h-14 font-black uppercase tracking-widest text-xs rounded-2xl shadow-2xl transition-transform active:scale-95"
+                    style={{ backgroundColor: colors.primary, color: colors.onPrimary }}
                     isLoading={isLogging}
                   >
                     <MessageCircle size={20} />

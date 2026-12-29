@@ -1,5 +1,6 @@
 "use client";
 
+import { brandColors } from "@/lib/brand-colors";
 import Image from "next/image";
 import { formatPrice } from "@/lib/utils";
 import type { Product } from "@/lib/types";
@@ -25,6 +26,7 @@ export default function ProductModal({ product, onClose, primaryColor, isDark }:
   const cartItem = items.find((item) => item.product.id === product.id);
   const [imageLoaded, setImageLoaded] = useState(false);
   const outOfStock = isOutOfStock(product);
+  const colors = brandColors(primaryColor, isDark);
 
   function handleAdd() {
     if (outOfStock) return;
@@ -128,8 +130,8 @@ export default function ProductModal({ product, onClose, primaryColor, isDark }:
           ) : (
             <Button 
               onClick={handleAdd} 
-              className="w-full h-12 text-black font-bold uppercase tracking-widest text-xs shadow-xl" 
-              style={{ backgroundColor: primaryColor || '#ffffff' }}
+              className="w-full h-12 font-bold uppercase tracking-widest text-xs shadow-xl" 
+              style={{ backgroundColor: colors.primary, color: colors.onPrimary }}
               size="lg"
             >
               <ShoppingBag size={18} />

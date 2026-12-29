@@ -4,6 +4,7 @@ import { useState, type FormEvent, useRef } from "react";
 import Button from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { createClient } from "@/lib/supabase/client";
+import { isImageFile, removeBrandImage, uploadBrandImage } from "@/lib/image-upload";
 import type { Product } from "@/lib/types";
 import toast from "react-hot-toast";
 import { Upload, X } from "lucide-react";
@@ -34,37 +35,22 @@ export default function ProductForm({ brandId, product, onSuccess, onCancel }: P
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleImageUpload(file: File) {
-    if (!file.type.startsWith("image/")) {
+    if (!isImageFile(file)) {
       toast.error("Please select an image file");
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image must be less than 5MB");
-      return;
-    }
-
     setIsUploading(true);
-    const supabase = createClient();
-    const ext = file.name.split(".").pop();
-    const fileName = `${brandId}/${Date.now()}.${ext}`;
-
-    const { error } = await supabase.storage
-      .from("product-images")
-      .upload(fileName, file, { upsert: true });
-
-    if (error) {
-      toast.error("Failed to upload image");
+    try {
+      const url = await uploadBrandImage(createClient(), brandId, file, "product");
+      // Drop an image uploaded earlier in this same edit that's now being replaced.
+      if (imageUrl && imageUrl !== product?.image_url) void removeBrandImage(createClient(), imageUrl);
+      setImageUrl(url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload image");
+    } finally {
       setIsUploading(false);
-      return;
     }
-
-    const { data: urlData } = supabase.storage
-      .from("product-images")
-      .getPublicUrl(fileName);
-
-    setImageUrl(urlData.publicUrl);
-    setIsUploading(false);
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -113,6 +99,9 @@ export default function ProductForm({ brandId, product, onSuccess, onCancel }: P
         setIsLoading(false);
         return;
       }
+      if (product.image_url && product.image_url !== (imageUrl || null)) {
+        void removeBrandImage(supabase, product.image_url);
+      }
       toast.success("Product updated!");
     } else {
       const { error } = await supabase.from("products").insert(payload);
@@ -157,12 +146,15 @@ export default function ProductForm({ brandId, product, onSuccess, onCancel }: P
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-muted">
             {isUploading ? (
-              <div className="animate-spin rounded-full h-8 w-8 border-2 border-white border-t-transparent" />
+              <>
+                <div className="animate-spin rounded-full h-8 w-8 border-2 border-white border-t-transparent" />
+                <span className="text-xs mt-3">Preparing and uploading…</span>
+              </>
             ) : (
               <>
                 <Upload size={24} className="mb-2" />
                 <span className="text-sm">Tap to upload image</span>
-                <span className="text-xs mt-1">Max 5MB</span>
+                <span className="text-xs mt-1">Any photo — we resize it for you</span>
               </>
             )}
           </div>
@@ -170,10 +162,11 @@ export default function ProductForm({ brandId, product, onSuccess, onCancel }: P
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
+            e.target.value = "";
             if (file) handleImageUpload(file);
           }}
         />

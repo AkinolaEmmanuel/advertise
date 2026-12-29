@@ -39,7 +39,7 @@ const features = [
   {
     icon: Globe,
     title: "One Link for All",
-    desc: "Share polowo.live/yourname everywhere — bio, DMs, everywhere",
+    desc: "Share polowo.store/yourname everywhere — bio, DMs, everywhere",
   },
 ];
 

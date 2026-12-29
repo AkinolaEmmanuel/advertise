@@ -8,8 +8,11 @@ import { Input, Textarea } from "@/components/ui/Input";
 import toast from "react-hot-toast";
 import { Upload, MessageCircle, Sparkles, Check, Palette, Moon, Landmark, Globe } from "lucide-react";
 import Image from "next/image";
-import { isReservedSlug } from "@/lib/slug";
-import { validateCheckoutContactInput } from "@/lib/checkout-contact";
+import { generateSlug, isReservedSlug } from "@/lib/slug";
+import { isImageFile, uploadBrandImage } from "@/lib/image-upload";
+import { STORE_HOST } from "@/lib/env";
+import { withThemeDefaults } from "@/lib/brand-colors";
+import { normalizeWhatsApp, validateCheckoutContactInput } from "@/lib/checkout-contact";
 import { FREE_PLATFORM_FEATURES } from "@/lib/platform";
 
 export default function SettingsPage() {
@@ -34,39 +37,24 @@ export default function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleLogoUpload(file: File) {
-    if (!file.type.startsWith("image/")) {
+    if (!isImageFile(file)) {
       toast.error("Please select an image");
       return;
     }
 
     setIsUploading(true);
-    const supabase = createClient();
-    const ext = file.name.split(".").pop();
-    const fileName = `logos/${brand.id}.${ext}`;
-
-    const { error } = await supabase.storage
-      .from("product-images")
-      .upload(fileName, file, { upsert: true });
-
-    if (error) {
-      toast.error("Failed to upload logo");
+    try {
+      const url = await uploadBrandImage(createClient(), brand.id, file, "logo");
+      setLogoUrl(url);
+      toast.success("Logo uploaded. Save settings to apply it.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload logo");
+    } finally {
       setIsUploading(false);
-      return;
     }
-
-    const { data: urlData } = supabase.storage
-      .from("product-images")
-      .getPublicUrl(fileName);
-
-    setLogoUrl(urlData.publicUrl);
-    setIsUploading(false);
   }
 
-  const [themeSettings, setThemeSettings] = useState(brand.theme_settings ?? {
-    theme: "light",
-    primaryColor: "#000000",
-    fontFamily: "Inter"
-  });
+  const [themeSettings, setThemeSettings] = useState(() => withThemeDefaults(brand.theme_settings));
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -76,31 +64,39 @@ export default function SettingsPage() {
       return;
     }
 
-    const cleanSlug = slug.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-");
+    const cleanSlug = generateSlug(slug);
+    if (cleanSlug.length < 2) {
+      toast.error("Your store URL needs at least 2 letters or numbers");
+      return;
+    }
     if (isReservedSlug(cleanSlug)) {
       toast.error("This URL is reserved for platform use");
       return;
     }
 
+    // Saving is never blocked on checkout details; the dashboard banner keeps reminding.
     const contactCheck = validateCheckoutContactInput(whatsapp, accountNumber);
-    if (!contactCheck.ok) {
-      setContactError(contactCheck.message);
-      toast.error(contactCheck.message);
+    setContactError(contactCheck.ok ? "" : contactCheck.message);
+
+    if (
+      cleanSlug !== brand.slug &&
+      !confirm(
+        `Change your store link to ${STORE_HOST}/${cleanSlug}?\n\nLinks you've already shared (${STORE_HOST}/${brand.slug}) will stop working.`
+      )
+    ) {
       return;
     }
-    setContactError("");
 
     setIsLoading(true);
     const supabase = createClient();
 
-    // Check if slug is taken by someone else
     if (cleanSlug !== brand.slug) {
       const { data: existing } = await supabase
         .from("brands")
         .select("id")
         .eq("slug", cleanSlug)
         .maybeSingle();
-      
+
       if (existing) {
         toast.error("This URL is already taken");
         setIsLoading(false);
@@ -114,12 +110,12 @@ export default function SettingsPage() {
         name: name.trim(),
         bio: bio.trim() || null,
         logo_url: logoUrl || null,
-        whatsapp: whatsapp.trim() || null,
+        whatsapp: normalizeWhatsApp(whatsapp) || null,
         instagram: instagram.trim() || null,
         telegram: telegram.trim() || null,
         theme_settings: themeSettings,
         bank_name: bankName.trim() || null,
-        account_number: accountNumber.trim() || null,
+        account_number: accountNumber.replace(/\D/g, "") || null,
         account_name: accountName.trim() || null,
         slug: cleanSlug,
         updated_at: new Date().toISOString(),
@@ -129,10 +125,21 @@ export default function SettingsPage() {
       .single();
 
     if (error) {
-      toast.error("Failed to update settings");
+      console.error("Settings update failed:", error);
+      toast.error(
+        error.code === "23505"
+          ? "This URL is already taken"
+          : `Couldn't save settings: ${error.message || "please try again"}`
+      );
     } else if (data) {
       setBrand(data);
-      toast.success("Settings updated!");
+      setSlug(data.slug);
+      setWhatsapp(data.whatsapp ?? "");
+      toast.success(
+        contactCheck.ok
+          ? "Settings updated!"
+          : "Saved. Add a WhatsApp or bank account number so customers can check out."
+      );
     }
 
     setIsLoading(false);
@@ -261,10 +268,11 @@ export default function SettingsPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
+                e.target.value = "";
                 if (file) handleLogoUpload(file);
               }}
             />
@@ -284,7 +292,7 @@ export default function SettingsPage() {
               Storefront URL
             </label>
             <div className={`flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-4 h-12 transition-all focus-within:border-white/20`}>
-              <span className="text-muted text-sm shrink-0 select-none">polowo.live/</span>
+              <span className="text-muted text-sm shrink-0 select-none">{STORE_HOST}/</span>
               <input
                 type="text"
                 value={slug}
@@ -328,7 +336,7 @@ export default function SettingsPage() {
           <Input
             id="whatsapp"
             label="WhatsApp Number"
-            placeholder="e.g. 2348012345678"
+            placeholder="e.g. 08012345678 or 2348012345678"
             value={whatsapp}
             onChange={(e) => {
               setWhatsapp(e.target.value);

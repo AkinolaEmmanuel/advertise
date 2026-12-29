@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useDashboard } from "../layout";
 import { createClient } from "@/lib/supabase/client";
 import { ShoppingBag, ChevronRight, Clock, CheckCircle2, XCircle, Truck } from "lucide-react";
@@ -13,42 +13,80 @@ interface Order {
   customer_phone: string;
   total_amount: number;
   status: "pending" | "confirmed" | "delivered" | "cancelled";
-  items: any[];
+  items: { name: string; quantity: number; price: number; product_id?: string }[];
   created_at: string;
 }
+
+const PAGE_SIZE = 50;
 
 export default function OrdersPage() {
   const { brand } = useDashboard();
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function fetchOrders() {
+  const fetchPage = useCallback(
+    async (offset: number) => {
       const supabase = createClient();
       const { data, error } = await supabase
         .from("orders")
         .select("*")
         .eq("brand_id", brand.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .range(offset, offset + PAGE_SIZE - 1);
+      if (error) {
+        toast.error("Couldn't load orders. Please refresh.");
+        return [];
+      }
+      const rows = (data ?? []) as Order[];
+      setHasMore(rows.length === PAGE_SIZE);
+      return rows;
+    },
+    [brand.id]
+  );
 
-      if (data) setOrders(data);
+  useEffect(() => {
+    let cancelled = false;
+    fetchPage(0).then((rows) => {
+      if (cancelled) return;
+      setOrders(rows);
       setIsLoading(false);
-    }
-    fetchOrders();
-  }, [brand.id]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchPage]);
 
-  async function updateStatus(orderId: string, status: string) {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("orders")
-      .update({ status })
-      .eq("id", orderId);
+  async function loadMore() {
+    setIsLoadingMore(true);
+    const rows = await fetchPage(orders.length);
+    setOrders((prev) => [...prev, ...rows.filter((row) => !prev.some((o) => o.id === row.id))]);
+    setIsLoadingMore(false);
+  }
 
-    if (error) {
-      toast.error("Status update failed");
-    } else {
+  /** Goes through the API so confirming takes items out of stock and cancelling puts them back. */
+  async function updateStatus(orderId: string, status: Order["status"]) {
+    if (updatingId) return;
+    setUpdatingId(orderId);
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(typeof data?.error === "string" ? data.error : "Status update failed");
+        return;
+      }
       toast.success(`Order ${status}`);
-      setOrders(orders.map(o => o.id === orderId ? { ...o, status: status as any } : o));
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
+    } catch {
+      toast.error("Status update failed. Check your connection.");
+    } finally {
+      setUpdatingId(null);
     }
   }
 
@@ -107,6 +145,7 @@ export default function OrdersPage() {
                   <div className="flex items-center gap-2">
                     <button 
                       onClick={() => updateStatus(order.id, 'confirmed')}
+                      disabled={updatingId === order.id || order.status === 'confirmed'}
                       className="p-2.5 rounded-xl bg-white/5 text-muted hover:text-primary transition-colors cursor-pointer"
                       title="Confirm Order"
                     >
@@ -114,6 +153,7 @@ export default function OrdersPage() {
                     </button>
                     <button 
                       onClick={() => updateStatus(order.id, 'delivered')}
+                      disabled={updatingId === order.id || order.status === 'delivered'}
                       className="p-2.5 rounded-xl bg-white/5 text-muted hover:text-green-400 transition-colors cursor-pointer"
                       title="Mark Delivered"
                     >
@@ -121,6 +161,7 @@ export default function OrdersPage() {
                     </button>
                     <button 
                       onClick={() => updateStatus(order.id, 'cancelled')}
+                      disabled={updatingId === order.id || order.status === 'cancelled'}
                       className="p-2.5 rounded-xl bg-white/5 text-muted hover:text-danger transition-colors cursor-pointer"
                       title="Cancel Order"
                     >
@@ -131,6 +172,16 @@ export default function OrdersPage() {
               </div>
             </div>
           ))}
+          {hasMore && (
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={isLoadingMore}
+              className="w-full py-3 rounded-2xl bg-white/5 text-sm text-muted hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isLoadingMore ? "Loading..." : "Load older orders"}
+            </button>
+          )}
         </div>
       )}
     </div>

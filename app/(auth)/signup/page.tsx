@@ -92,7 +92,7 @@ export default function SignUpPage() {
       }
 
       if (result.slug && result.slug !== finalSlug) {
-        toast.success(`Your store URL: polowo.live/${result.slug}`);
+        toast.success(`Your store URL: polowo.store/${result.slug}`);
       }
 
       const supabase = createClient();
@@ -152,7 +152,7 @@ export default function SignUpPage() {
                 }`}>
                   {isChecking ? "Checking..." : 
                    isAvailable === false ? (availabilityError || "Taken") : 
-                   isAvailable === true ? `polowo.live/${finalSlug}` : ""}
+                   isAvailable === true ? `polowo.store/${finalSlug}` : ""}
                 </span>
               </div>
             </div>

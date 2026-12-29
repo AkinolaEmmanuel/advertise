@@ -105,7 +105,7 @@ export default function BrandsDirectory() {
                       <h3 className="font-bold text-white uppercase tracking-tight">{brand.name}</h3>
                       {brand.is_verified && <BadgeCheck size={16} className="text-primary" />}
                     </div>
-                    <p className="text-xs text-muted">polowo.live/{brand.slug}</p>
+                    <p className="text-xs text-muted">polowo.store/{brand.slug}</p>
                   </div>
                 </div>
 

@@ -17,7 +17,7 @@ CREATE TABLE brands (
   is_flagged BOOLEAN DEFAULT false,
   trial_ends_at TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '7 days'),
   subscription_ends_at TIMESTAMPTZ,
-  theme_settings JSONB DEFAULT '{"theme": "light", "primaryColor": "#ffffff", "fontFamily": "Inter"}'::jsonb,
+  theme_settings JSONB DEFAULT '{"theme": "light", "primaryColor": "#000000", "fontFamily": "Inter"}'::jsonb,
   bank_name TEXT,
   account_number TEXT,
   account_name TEXT,

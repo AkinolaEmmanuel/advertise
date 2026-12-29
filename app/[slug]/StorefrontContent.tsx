@@ -1,5 +1,6 @@
 "use client";
 
+import { withThemeDefaults } from "@/lib/brand-colors";
 import { useState } from "react";
 import type { Brand, Product } from "@/lib/types";
 import ProductGrid from "@/components/storefront/ProductGrid";
@@ -13,7 +14,7 @@ interface StorefrontContentProps {
 
 export default function StorefrontContent({ brand, products }: StorefrontContentProps) {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const theme = brand.theme_settings || { theme: "light", primaryColor: "#000000", fontFamily: "Inter" };
+  const theme = withThemeDefaults(brand.theme_settings);
   const isDark = theme.theme === "dark";
 
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { brandColors, withThemeDefaults } from "@/lib/brand-colors";
 import { useState, useEffect, type ReactNode, type CSSProperties } from "react";
 import Link from "next/link";
 import type { Brand } from "@/lib/types";
@@ -22,8 +23,9 @@ function StorefrontHeader({ brand }: { brand: Brand }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const itemCount = useCartStore((s) => s.getItemCount());
   
-  const theme = brand.theme_settings || { theme: "light", primaryColor: "#000000", fontFamily: "Inter" };
+  const theme = withThemeDefaults(brand.theme_settings);
   const isDark = theme.theme === "dark";
+  const colors = brandColors(theme.primaryColor, isDark);
 
   useEffect(() => {
     logEvent(brand.id, 'page_view');
@@ -48,7 +50,7 @@ function StorefrontHeader({ brand }: { brand: Brand }) {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className={`font-bold uppercase tracking-tight text-sm sm:text-base truncate ${isDark ? "text-white" : "text-neutral-900"}`}>{brand.name}</h1>
-                {brand.is_verified && <BadgeCheck size={16} className="text-primary mt-0.5 shrink-0" style={{ color: theme.primaryColor }} />}
+                {brand.is_verified && <BadgeCheck size={16} className="text-primary mt-0.5 shrink-0" style={{ color: colors.primary }} />}
               </div>
               {brand.bio && (
                 <p className="text-[10px] text-muted truncate max-w-[150px] sm:max-w-xs h-4 uppercase tracking-widest">{brand.bio}</p>
@@ -106,13 +108,13 @@ function StorefrontHeader({ brand }: { brand: Brand }) {
             }}
             className={`relative p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-center`}
             style={{ 
-              backgroundColor: itemCount > 0 ? theme.primaryColor : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'),
-              color: itemCount > 0 ? '#000' : 'inherit'
+              backgroundColor: itemCount > 0 ? colors.primary : (isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'),
+              color: itemCount > 0 ? colors.onPrimary : 'inherit'
             }}
           >
             <ShoppingBag size={18} />
             {itemCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-black text-[10px] font-black rounded-full flex items-center justify-center shadow-lg border-2 border-primary" style={{ borderColor: theme.primaryColor }}>
+              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-black text-[10px] font-black rounded-full flex items-center justify-center shadow-lg border-2 border-primary" style={{ borderColor: colors.primary }}>
                 {itemCount}
               </span>
             )}
@@ -137,7 +139,7 @@ export default function StorefrontShell({ brand, children }: StorefrontShellProp
     return () => window.removeEventListener("open-cart", handler);
   }, []);
 
-  const theme = brand.theme_settings || { theme: "light", primaryColor: "#000000", fontFamily: "Inter" };
+  const theme = withThemeDefaults(brand.theme_settings);
   const isDark = theme.theme === "dark";
 
   const shellStyle = {

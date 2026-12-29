@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useDashboard } from "../layout";
 import { createClient } from "@/lib/supabase/client";
+import { removeBrandImage } from "@/lib/image-upload";
 import type { Product } from "@/lib/types";
 import ProductCard from "@/components/dashboard/ProductCard";
 import ProductForm from "@/components/dashboard/ProductForm";
@@ -39,7 +40,8 @@ export default function ProductsPage() {
     const { error } = await supabase
       .from("products")
       .update({ is_active: isActive })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("brand_id", brand.id);
 
     if (error) {
       toast.error("Failed to update");
@@ -55,12 +57,14 @@ export default function ProductsPage() {
     if (!confirm("Delete this product? This cannot be undone.")) return;
 
     const supabase = createClient();
-    const { error } = await supabase.from("products").delete().eq("id", id);
+    const imageUrl = products.find((p) => p.id === id)?.image_url;
+    const { error } = await supabase.from("products").delete().eq("id", id).eq("brand_id", brand.id);
 
     if (error) {
       toast.error("Failed to delete");
       return;
     }
+    void removeBrandImage(supabase, imageUrl);
 
     setProducts((prev) => prev.filter((p) => p.id !== id));
     toast.success("Product deleted");

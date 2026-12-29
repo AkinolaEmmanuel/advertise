@@ -1,3 +1,5 @@
+import { normalizeWhatsApp } from "./checkout-contact";
+
 export function generateSlug(name: string): string {
     return name
         .toLowerCase()
@@ -38,8 +40,12 @@ export function buildWhatsAppUrl(
     message += `\n💰 *Total: ${formatPrice(total)}*`;
     message += `\n\nSent via pòlówó`;
 
-    const cleanPhone = phone.replace(/\D/g, "");
-    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+    return whatsAppLink(phone, message);
+}
+
+/** wa.me link with the number normalized to international format. */
+export function whatsAppLink(phone: string, message: string): string {
+    return `https://wa.me/${normalizeWhatsApp(phone)}?text=${encodeURIComponent(message)}`;
 }
 
 export function getInitials(name: string): string {

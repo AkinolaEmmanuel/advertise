@@ -1,5 +1,6 @@
 "use client";
 
+import { brandColors } from "@/lib/brand-colors";
 import Image from "next/image";
 import { formatPrice } from "@/lib/utils";
 import type { Product } from "@/lib/types";
@@ -72,7 +73,7 @@ export default function ProductGrid({ products, onProductClick, primaryColor, is
           >
             <div 
               className="absolute inset-x-0 bottom-0 h-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity"
-              style={{ backgroundColor: primaryColor }}
+              style={{ backgroundColor: brandColors(primaryColor, isDark).primary }}
             />
             <div className={`relative aspect-square overflow-hidden ${isDark ? "bg-neutral-900" : "bg-neutral-100"}`}>
               {product.image_url ? (
